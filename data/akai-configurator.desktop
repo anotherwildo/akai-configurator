@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Akai Configurator
+Comment=Edit presets for the Akai MIDImix and MPD218
+Exec=@EXEC@
+Icon=akai-configurator
+Terminal=false
+Categories=AudioVideo;Audio;Midi;
+Keywords=MIDI;Akai;MIDImix;MPD218;Bitwig;SysEx;

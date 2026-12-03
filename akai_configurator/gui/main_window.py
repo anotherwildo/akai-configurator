@@ -1,0 +1,221 @@
+"""Main window: MIDImix tab, MPD218 tab, Bitwig tab. Remembers your work between runs."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import (QMainWindow, QTabWidget, QWidget, QVBoxLayout, QHBoxLayout,
+                               QGroupBox, QFormLayout, QComboBox, QLineEdit, QPushButton, QLabel,
+                               QFileDialog, QMessageBox, QPlainTextEdit, QCheckBox)
+
+from .. import bitwig, __version__
+from ..midimix import MidimixPreset, CMD_WRITE, CMD_DUMP
+from ..mpd218 import Mpd218Preset
+from .midimix_editor import MidimixEditor
+from .mpd218_editor import Mpd218Editor
+
+CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "akai-configurator"
+SESSION = CONFIG_DIR / "session.json"
+
+
+class BitwigTab(QWidget):
+    def __init__(self, win: "MainWindow"):
+        super().__init__()
+        self.win = win
+        root = QVBoxLayout(self)
+        intro = QLabel(
+            "Creates Bitwig Studio controller scripts that match the mappings on the other two "
+            "tabs. After exporting, open Bitwig → Settings → Controllers → <b>Add controller</b> "
+            "→ <b>Akai</b> and pick <i>MIDImix (Akai Configurator)</i> and/or "
+            "<i>MPD218 (Akai Configurator)</i>, then choose each device's MIDI in/out port.")
+        intro.setWordWrap(True)
+        root.addWidget(intro)
+
+        cols = QHBoxLayout()
+        mm = QGroupBox("MIDImix in Bitwig")
+        f = QFormLayout(mm)
+        self.knob_rows = []
+        for r, name in enumerate(["Top knob row", "Middle knob row", "Bottom knob row"]):
+            c = self._combo(bitwig.MIDIMIX_KNOB_TARGETS)
+            self.knob_rows.append(c)
+            f.addRow(name + ":", c)
+        self.button_rows = []
+        for name in ["Mute row", "Rec Arm row", "Solo layer (Solo + Mute row)"]:
+            c = self._combo(bitwig.MIDIMIX_BUTTON_TARGETS)
+            self.button_rows.append(c)
+            f.addRow(name + ":", c)
+        self.master = self._combo(bitwig.MIDIMIX_MASTER_TARGETS)
+        f.addRow("Master fader:", self.master)
+        f.addRow(QLabel("Faders 1-8 → track volume · Bank ◀/▶ → scroll 8 tracks · "
+                        "button LEDs follow Bitwig.", objectName="hint", wordWrap=True))
+        self.inc_midimix = QCheckBox("Export MIDImix script")
+        self.inc_midimix.setChecked(True)
+        f.addRow(self.inc_midimix)
+        cols.addWidget(mm)
+
+        mp = QGroupBox("MPD218 in Bitwig")
+        f = QFormLayout(mp)
+        f.addRow(QLabel("Pads play the selected instrument track (notes, aftertouch, "
+                        "program changes pass straight through).", objectName="hint",
+                        wordWrap=True))
+        self.dial_banks = []
+        for b in "ABC":
+            c = self._combo(bitwig.MPD218_DIAL_TARGETS)
+            self.dial_banks.append(c)
+            f.addRow(f"Knob bank {b}:", c)
+        self.inc_mpd = QCheckBox("Export MPD218 script")
+        self.inc_mpd.setChecked(True)
+        f.addRow(self.inc_mpd)
+        cols.addWidget(mp)
+        root.addLayout(cols)
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Bitwig scripts folder:"))
+        self.folder = QLineEdit(str(bitwig.DEFAULT_DIR))
+        row.addWidget(self.folder, 1)
+        b = QPushButton("Browse…")
+        b.clicked.connect(self._browse)
+        row.addWidget(b)
+        exp = QPushButton("Export Bitwig scripts")
+        exp.setObjectName("primary")
+        exp.clicked.connect(self.export)
+        row.addWidget(exp)
+        root.addLayout(row)
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        root.addWidget(self.log, 1)
+
+        for c in self.knob_rows + self.button_rows + self.dial_banks + [self.master]:
+            c.currentIndexChanged.connect(win.schedule_save)
+        self.set_options(bitwig.DEFAULT_OPTIONS)
+
+    @staticmethod
+    def _combo(choices: dict) -> QComboBox:
+        c = QComboBox()
+        for k, v in choices.items():
+            c.addItem(v, k)
+        return c
+
+    @staticmethod
+    def _pick(c: QComboBox, key: str):
+        i = c.findData(key)
+        if i >= 0:
+            c.setCurrentIndex(i)
+
+    def options(self) -> dict:
+        return {
+            "midimix": {"knob_rows": [c.currentData() for c in self.knob_rows],
+                        "button_rows": [c.currentData() for c in self.button_rows],
+                        "master": self.master.currentData()},
+            "mpd218": {"dial_banks": [c.currentData() for c in self.dial_banks]},
+        }
+
+    def set_options(self, o: dict):
+        mm = {**bitwig.DEFAULT_OPTIONS["midimix"], **o.get("midimix", {})}
+        for c, k in zip(self.knob_rows, mm["knob_rows"]):
+            self._pick(c, k)
+        for c, k in zip(self.button_rows, mm["button_rows"]):
+            self._pick(c, k)
+        self._pick(self.master, mm["master"])
+        mp = {**bitwig.DEFAULT_OPTIONS["mpd218"], **o.get("mpd218", {})}
+        for c, k in zip(self.dial_banks, mp["dial_banks"]):
+            self._pick(c, k)
+
+    def _browse(self):
+        d = QFileDialog.getExistingDirectory(self, "Bitwig controller scripts folder",
+                                             self.folder.text())
+        if d:
+            self.folder.setText(d)
+
+    def export(self):
+        try:
+            files, warnings = bitwig.export(
+                Path(self.folder.text()).expanduser(),
+                self.win.midimix.preset if self.inc_midimix.isChecked() else None,
+                self.win.mpd218.preset if self.inc_mpd.isChecked() else None,
+                self.options())
+        except Exception as e:  # noqa: BLE001
+            QMessageBox.critical(self, "Export failed", str(e))
+            return
+        text = "Written:\n" + "\n".join(f"  {p}" for p in files)
+        if warnings:
+            text += "\n\nCheck these:\n" + "\n".join(f"  ⚠ {w}" for w in warnings)
+        text += ("\n\nIn Bitwig: Settings → Controllers → Add controller → Akai. If Bitwig was "
+                 "open, it reloads scripts automatically.\nRemember to send the matching presets "
+                 "to the hardware from the MIDImix and MPD218 tabs.")
+        self.log.setPlainText(text)
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle(f"Akai Configurator {__version__} — MIDImix & MPD218")
+        self.settings = {"midimix_write_cmd": CMD_WRITE}
+        self._save_timer = QTimer(self, singleShot=True, interval=800)
+        self._save_timer.timeout.connect(self.save_session)
+
+        self.tabs = QTabWidget()
+        self.midimix = MidimixEditor()
+        self.mpd218 = Mpd218Editor()
+        self.bitwig = BitwigTab(self)
+        self.tabs.addTab(self.midimix, "MIDImix")
+        self.tabs.addTab(self.mpd218, "MPD218")
+        self.tabs.addTab(self.bitwig, "Bitwig")
+        self.setCentralWidget(self.tabs)
+        self.midimix.changed.connect(self.schedule_save)
+        self.mpd218.changed.connect(self.schedule_save)
+
+        menu = self.menuBar().addMenu("&Options")
+        self.alt_cmd = QAction("MIDImix: send using the file's dump command (0x67) instead of 0x64",
+                               self, checkable=True)
+        self.alt_cmd.setToolTip("Try this if the MIDImix ignores presets sent with the default.")
+        self.alt_cmd.toggled.connect(self._toggle_cmd)
+        menu.addAction(self.alt_cmd)
+        about = self.menuBar().addMenu("&Help")
+        about.addAction("About", self._about)
+
+        self.statusBar().showMessage("Your work is saved automatically and restored next time.")
+        self.resize(1280, 820)
+        self.load_session()
+
+    def _toggle_cmd(self, on):
+        self.settings["midimix_write_cmd"] = CMD_DUMP if on else CMD_WRITE
+        self.schedule_save()
+
+    def _about(self):
+        QMessageBox.about(self, "Akai Configurator",
+                          "Edit, save and send presets for the Akai MIDImix and MPD218 on Linux, "
+                          "and generate matching Bitwig Studio controller scripts.\n\n"
+                          ".mpd218 and .midimix files are compatible with Akai's own editors.\n"
+                          f"Session file: {SESSION}")
+
+    def schedule_save(self, *_):
+        self._save_timer.start()
+
+    def save_session(self):
+        CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+        data = {"midimix": self.midimix.preset.to_dict(), "mpd218": self.mpd218.preset.to_dict(),
+                "bitwig": self.bitwig.options(), "bitwig_folder": self.bitwig.folder.text(),
+                "settings": self.settings}
+        SESSION.write_text(json.dumps(data, indent=1))
+
+    def load_session(self):
+        if not SESSION.exists():
+            return
+        try:
+            data = json.loads(SESSION.read_text())
+            self.midimix.set_preset(MidimixPreset.from_dict(data["midimix"]))
+            self.mpd218.set_preset(Mpd218Preset.from_dict(data["mpd218"]))
+            self.bitwig.set_options(data.get("bitwig", {}))
+            self.bitwig.folder.setText(data.get("bitwig_folder", str(bitwig.DEFAULT_DIR)))
+            self.settings.update(data.get("settings", {}))
+            self.alt_cmd.setChecked(self.settings.get("midimix_write_cmd") == CMD_DUMP)
+        except Exception as e:  # noqa: BLE001
+            self.statusBar().showMessage(f"Could not restore last session: {e}")
+
+    def closeEvent(self, ev):
+        self.save_session()
+        super().closeEvent(ev)
