@@ -94,6 +94,22 @@ The MPD218 format is documented by Simon Wood's
 [arakash92/akai-midimix](https://github.com/arakash92/akai-midimix) and
 [mfeyx/akai-midimix-bitwig](https://github.com/mfeyx/akai-midimix-bitwig).
 
+## Install on Debian, Ubuntu or Arch
+
+**Debian 13 and Ubuntu 26.04:** add the apt repository once, then install as usual. Updates come with `sudo apt upgrade`.
+
+```bash
+sudo curl -fsSLo /etc/apt/keyrings/wildo-apps.gpg https://anotherwildo.github.io/packages/wildo-apps.gpg
+sudo curl -fsSLo /etc/apt/sources.list.d/wildo-apps.sources https://anotherwildo.github.io/packages/wildo-apps.sources
+sudo apt update
+sudo apt install akai-configurator
+```
+
+**Arch Linux:** from the AUR, for example `yay -S akai-configurator`.
+
+These packages are built from this repository's release tags by
+[anotherwildo/packages](https://github.com/anotherwildo/packages).
+
 ## Install from Copr (Fedora)
 
 ```bash
