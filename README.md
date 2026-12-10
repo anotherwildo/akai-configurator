@@ -99,8 +99,8 @@ The MPD218 format is documented by Simon Wood's
 **Debian 13 and Ubuntu 26.04:** add the apt repository once, then install as usual. Updates come with `sudo apt upgrade`.
 
 ```bash
-sudo curl -fsSLo /etc/apt/keyrings/wildo-apps.gpg https://anotherwildo.github.io/packages/wildo-apps.gpg
-sudo curl -fsSLo /etc/apt/sources.list.d/wildo-apps.sources https://anotherwildo.github.io/packages/wildo-apps.sources
+sudo curl -fsSLo /etc/apt/keyrings/wildo-apps.gpg https://anotherwildo.github.io/Packages/wildo-apps.gpg
+sudo curl -fsSLo /etc/apt/sources.list.d/wildo-apps.sources https://anotherwildo.github.io/Packages/wildo-apps.sources
 sudo apt update
 sudo apt install akai-configurator
 ```
@@ -108,7 +108,7 @@ sudo apt install akai-configurator
 **Arch Linux:** from the AUR, for example `yay -S akai-configurator`.
 
 These packages are built from this repository's release tags by
-[anotherwildo/packages](https://github.com/anotherwildo/packages).
+[anotherwildo/packages](https://github.com/anotherwildo/Packages).
 
 ## Install from Copr (Fedora)
 
