@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QMainWindow, QTabWidget, QWidget, QVBoxLayout, QH
 from .. import bitwig, __version__
 from ..midimix import MidimixPreset, CMD_WRITE, CMD_DUMP
 from ..mpd218 import Mpd218Preset
+from ..support import add_support_actions
 from .midimix_editor import MidimixEditor
 from .mpd218_editor import Mpd218Editor
 
@@ -176,6 +177,7 @@ class MainWindow(QMainWindow):
         menu.addAction(self.alt_cmd)
         about = self.menuBar().addMenu("&Help")
         about.addAction("About", self._about)
+        add_support_actions(about, self, "Akai Configurator")
 
         self.statusBar().showMessage("Your work is saved automatically and restored next time.")
         self.resize(1280, 820)
