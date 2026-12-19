@@ -1,6 +1,6 @@
 # Built on Fedora Copr. The version comes from pyproject.toml (see .copr/Makefile);
 # the fallback below is only used for a manual rpmbuild.
-%global fallback_version 1.0.0
+%global fallback_version 1.0.1
 
 Name:           akai-configurator
 Version:        %{?pkg_version}%{!?pkg_version:%{fallback_version}}
@@ -55,5 +55,9 @@ export QT_QPA_PLATFORM=offscreen
 %{_datadir}/icons/hicolor/scalable/apps/akai-configurator.svg
 
 %changelog
+* Sat Dec 19 2026 anotherwildo - 1.0.1-1
+- install.sh supports Debian/Ubuntu (apt) and Arch (pacman) as well as Fedora
+- Help: Support Wildo's World
+
 * Wed Dec 09 2026 anotherwildo - 1.0.0-1
 - First RPM package, built on Fedora Copr
