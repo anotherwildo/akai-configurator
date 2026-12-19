@@ -1,11 +1,11 @@
 # Built on Fedora Copr. The version comes from pyproject.toml (see .copr/Makefile);
 # the fallback below is only used for a manual rpmbuild.
-%global fallback_version 1.0.1
+%global fallback_version 1.1.0
 
 Name:           akai-configurator
 Version:        %{?pkg_version}%{!?pkg_version:%{fallback_version}}
 Release:        1%{?dist}
-Summary:        Preset editor for the Akai MIDImix and MPD218, with Bitwig script export
+Summary:        Preset editor for the Akai MIDImix and MPD218, with Ouroboros and Bitwig maps
 
 License:        GPL-3.0-or-later
 URL:            https://github.com/anotherwildo/akai-configurator
@@ -55,6 +55,9 @@ export QT_QPA_PLATFORM=offscreen
 %{_datadir}/icons/hicolor/scalable/apps/akai-configurator.svg
 
 %changelog
+* Sat Dec 19 2026 anotherwildo - 1.1.0-1
+- Ouroboros tab: map MIDImix and MPD218 controls to looper actions and export an Ouroboros MIDI map
+
 * Sat Dec 19 2026 anotherwildo - 1.0.1-1
 - install.sh supports Debian/Ubuntu (apt) and Arch (pacman) as well as Fedora
 - Help: Support Wildo's World

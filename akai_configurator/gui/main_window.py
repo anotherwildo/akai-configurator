@@ -17,6 +17,7 @@ from ..mpd218 import Mpd218Preset
 from ..support import add_support_actions
 from .midimix_editor import MidimixEditor
 from .mpd218_editor import Mpd218Editor
+from .ouroboros_tab import OuroborosTab
 
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "akai-configurator"
 SESSION = CONFIG_DIR / "session.json"
@@ -162,8 +163,10 @@ class MainWindow(QMainWindow):
         self.midimix = MidimixEditor()
         self.mpd218 = Mpd218Editor()
         self.bitwig = BitwigTab(self)
+        self.ouroboros = OuroborosTab(self)
         self.tabs.addTab(self.midimix, "MIDImix")
         self.tabs.addTab(self.mpd218, "MPD218")
+        self.tabs.addTab(self.ouroboros, "Ouroboros")
         self.tabs.addTab(self.bitwig, "Bitwig")
         self.setCentralWidget(self.tabs)
         self.midimix.changed.connect(self.schedule_save)
@@ -190,7 +193,8 @@ class MainWindow(QMainWindow):
     def _about(self):
         QMessageBox.about(self, "Akai Configurator",
                           "Edit, save and send presets for the Akai MIDImix and MPD218 on Linux, "
-                          "and generate matching Bitwig Studio controller scripts.\n\n"
+                          "map them to the Ouroboros looper, and generate matching Bitwig Studio "
+                          "controller scripts.\n\n"
                           ".mpd218 and .midimix files are compatible with Akai's own editors.\n"
                           f"Session file: {SESSION}")
 
@@ -201,7 +205,7 @@ class MainWindow(QMainWindow):
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         data = {"midimix": self.midimix.preset.to_dict(), "mpd218": self.mpd218.preset.to_dict(),
                 "bitwig": self.bitwig.options(), "bitwig_folder": self.bitwig.folder.text(),
-                "settings": self.settings}
+                "settings": self.settings, "ouroboros": self.ouroboros.state()}
         SESSION.write_text(json.dumps(data, indent=1))
 
     def load_session(self):
@@ -214,6 +218,8 @@ class MainWindow(QMainWindow):
             self.bitwig.set_options(data.get("bitwig", {}))
             self.bitwig.folder.setText(data.get("bitwig_folder", str(bitwig.DEFAULT_DIR)))
             self.settings.update(data.get("settings", {}))
+            if "ouroboros" in data:
+                self.ouroboros.set_state(data["ouroboros"])
             self.alt_cmd.setChecked(self.settings.get("midimix_write_cmd") == CMD_DUMP)
         except Exception as e:  # noqa: BLE001
             self.statusBar().showMessage(f"Could not restore last session: {e}")

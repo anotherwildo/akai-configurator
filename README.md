@@ -7,6 +7,8 @@ Akai's editors, which only run on Windows and Mac.
 * **Send** presets to the controllers, or **read** them back.
 * **Open and save** `.midimix` and `.mpd218` files. These are the same files Akai's own
   editors use.
+* **Play the Ouroboros looper** from both controllers: pick a looper action for each
+  control and export a ready-to-import Ouroboros MIDI map.
 * **Export Bitwig Studio controller scripts** that match your mappings.
 * Your work is saved automatically and comes back the next time you open the app.
 
@@ -37,6 +39,28 @@ To remove it, run `./uninstall.sh`.
 
 > Only one program can use a controller's raw MIDI port at a time. Close Bitwig, or turn the
 > controller off in Bitwig, while you send or read presets.
+
+### Ouroboros
+
+The **Ouroboros** tab sets what each control does in the
+[Ouroboros](https://github.com/anotherwildo/ouroboros) looper. **Looper layout** fills in a
+ready-to-play setup:
+
+| Controller | Looper layout |
+|---|---|
+| MIDImix strips 1–6 | Mute = rec/dub/play, Rec Arm = stop/clear, Solo + Mute = undo/redo, top knob = FX mix, fader = level |
+| MIDImix strips 7–8 | All start/stop, undo last, rhythm, tap tempo, memory −/+; fader 7 = rhythm level, master = output |
+| MPD218 pad bank A | Bottom two rows rec/dub/play 1–6, top two rows stop/clear 1–6, plus all start/stop, undo last, rhythm, tap tempo |
+| MPD218 pad banks B / C | Undo, track FX, memories, stop all / reverse, stop, count-in, input FX, play and rec modes |
+| MPD218 knob banks A / B / C | Track levels 1–6 / FX mix 1–6 / output and rhythm level |
+
+Then either **Export map file…** and choose *Import map…* under *MC6 Pro & MIDI* in Ouroboros
+(this works in the plugin too), or close the Ouroboros app and click **Add to Ouroboros now**.
+Both keep Ouroboros's MC6 Pro switches unless you tick *Replace Ouroboros's whole map*.
+Ouroboros tells controls apart by the message they send, not by device, so if an MPD218 knob
+sends the same CC as a MIDImix control, **Fix clashes** moves it to another channel; then send
+the MPD218 preset again. With the MIDImix's factory button notes, its Mute and Rec Arm lights
+follow the looper.
 
 ### What the Bitwig scripts do
 
@@ -76,6 +100,7 @@ akai_configurator/mpd218.py   MPD218 preset model + SysEx encode/decode
 akai_configurator/midimix.py  MIDImix preset model + SysEx encode/decode
 akai_configurator/midi_io.py  Send/receive via ALSA amidi
 akai_configurator/bitwig.py   Bitwig .control.js generator
+akai_configurator/ouroboros.py Ouroboros looper MIDI map export
 akai_configurator/gui/        Qt (PySide6) interface
 tests/                        Round-trip tests against real preset files + mock Bitwig host
 ```
