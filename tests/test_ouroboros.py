@@ -6,9 +6,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from akai_configurator import ouroboros as ob  # noqa: E402
-from akai_configurator.midimix import MidimixPreset  # noqa: E402
-from akai_configurator.mpd218 import Mpd218Preset  # noqa: E402
+from ouroboros_controllers import ouroboros as ob  # noqa: E402
+from ouroboros_controllers.midimix import MidimixPreset  # noqa: E402
+from ouroboros_controllers.mpd218 import Mpd218Preset  # noqa: E402
 
 
 def test_action_list_matches_ouroboros():

@@ -10,9 +10,9 @@ srpm:
 	dnf -y install git-core rpm-build
 	git config --global --add safe.directory '*'
 	mkdir -p $(outdir)
-	git -C $(TOP) archive --format=tar.gz --prefix=akai-configurator-$(VERSION)/ \
-		-o $(outdir)/akai-configurator-$(VERSION).tar.gz HEAD
-	rpmbuild -bs $(TOP)/packaging/akai-configurator.spec \
+	git -C $(TOP) archive --format=tar.gz --prefix=ouroboros-controllers-$(VERSION)/ \
+		-o $(outdir)/ouroboros-controllers-$(VERSION).tar.gz HEAD
+	rpmbuild -bs $(TOP)/packaging/ouroboros-controllers.spec \
 		--define "pkg_version $(VERSION)" \
 		--define "_sourcedir $(outdir)" \
 		--define "_srcrpmdir $(outdir)"

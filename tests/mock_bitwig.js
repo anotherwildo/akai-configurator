@@ -12,7 +12,7 @@ function stub(path) {
       if (prop === "toString" || prop === Symbol.toPrimitive) return () => path;
       return function (...args) {
         const p = `${path}.${String(prop)}(${args.filter(a => typeof a !== "function").map(a => JSON.stringify(a)).join(",")})`;
-        if (/^(set|inc|toggle|scrollPage|selectInMixer|sendMidi)/.test(String(prop))) calls.push(p);
+        if (/^(set|inc|toggle|scrollPage|selectInMixer|sendMidi|sendSysex|stop|launch|undo|redo|tapTempo|record|selectPrevious|selectNext)/.test(String(prop))) calls.push(p);
         args.filter(a => typeof a === "function").forEach(cb => observers.push([p, cb]));
         return stub(p);
       };

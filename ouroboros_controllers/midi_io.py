@@ -105,3 +105,81 @@ def _explain(stderr: str, port: str) -> str:
     elif "no such" in msg.lower() or "cannot open" in msg.lower():
         msg += f"\n\nPort {port} was not found. Click Refresh and pick the controller again."
     return msg
+
+
+def _interval_flag() -> str | None:
+    """amidi's option for a pause between SysEx messages, if this amidi has one."""
+    try:
+        h = subprocess.run([amidi_path(), "--help"], capture_output=True, text=True,
+                           timeout=5)
+    except Exception:  # noqa: BLE001
+        return None
+    text = h.stdout + h.stderr
+    m = re.search(r"(-i)\b[^\n]*(?:interval|delay)", text, re.I)
+    return m.group(1) if m else None
+
+
+def send_many(port: str, messages: list[bytes], gap_ms: int = 10,
+              progress=None) -> None:
+    """Send SysEx messages with a short gap between them, so the controller keeps up."""
+    if not messages:
+        return
+    flag = _interval_flag()
+    if flag:
+        send_with_gap(port, b"".join(messages), flag, gap_ms)
+        if progress:
+            progress(len(messages), len(messages))
+        return
+    # Older amidi: send in small batches with a pause between them.
+    import time
+    step = 8
+    for i in range(0, len(messages), step):
+        send(port, b"".join(messages[i:i + step]))
+        time.sleep(gap_ms * step / 1000)
+        if progress:
+            progress(min(i + step, len(messages)), len(messages))
+
+
+def send_with_gap(port: str, data: bytes, flag: str, gap_ms: int) -> None:
+    with tempfile.NamedTemporaryFile(suffix=".syx", delete=False) as f:
+        f.write(data)
+        path = f.name
+    try:
+        r = subprocess.run([amidi_path(), "-p", port, "-s", path, flag, str(gap_ms)],
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode != 0:
+            raise MidiError(_explain(r.stderr, port))
+    finally:
+        os.unlink(path)
+
+
+def request_many(port: str, messages: list[bytes], gap_ms: int = 10, idle: int = 1) -> bytes:
+    """Send several requests in one go and return every SysEx that comes back
+    until the controller has been quiet for `idle` seconds."""
+    fd, out = tempfile.mkstemp(suffix=".syx")
+    os.close(fd)
+    with tempfile.NamedTemporaryFile(suffix=".syx", delete=False) as f:
+        f.write(b"".join(messages))
+        src = f.name
+    cmd = [amidi_path(), "-p", port, "-s", src, "-r", out, "-t", str(idle)]
+    flag = _interval_flag()
+    if flag:
+        cmd += [flag, str(gap_ms)]
+    try:
+        try:
+            r = subprocess.run(cmd, capture_output=True, text=True,
+                               timeout=30 + len(messages) * gap_ms / 1000)
+            if r.returncode != 0 and not os.path.getsize(out):
+                raise MidiError(_explain(r.stderr, port))
+        except subprocess.TimeoutExpired:
+            pass
+        with open(out, "rb") as fh:
+            data = fh.read()
+    finally:
+        os.unlink(out)
+        os.unlink(src)
+    if not data:
+        raise MidiError("The MC6 Pro did not answer. Check that it is plugged into this "
+                        "computer (not a hub), that the right port is selected, and that no "
+                        "other program (the Morningstar editor, Ouroboros, Bitwig) has it open.")
+    return data
