@@ -17,4 +17,4 @@ akai-configurator = "ouroboros_controllers.__main__:main"   # the name before 2.
 packages = ["ouroboros_controllers", "ouroboros_controllers.gui"]
 
 [tool.setuptools.package-data]
-ouroboros_controllers = ["support/*.png"]
+ouroboros_controllers = ["support/*.png", "help/*.md"]
