@@ -3,17 +3,18 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "akai-configurator"
-version = "1.1.0"
-description = "Preset editor for the Akai MIDImix and MPD218 on Linux, with Ouroboros looper maps and Bitwig scripts"
+name = "ouroboros-controllers"
+version = "2.0.0"
+description = "Set up the Akai MIDImix and MPD218 and the Morningstar MC6 Pro on Linux, for the Ouroboros looper and Bitwig"
 requires-python = ">=3.9"
 dependencies = ["PySide6>=6.4"]
 
 [project.scripts]
-akai-configurator = "akai_configurator.__main__:main"
+ouroboros-controllers = "ouroboros_controllers.__main__:main"
+akai-configurator = "ouroboros_controllers.__main__:main"   # the name before 2.0
 
 [tool.setuptools]
-packages = ["akai_configurator", "akai_configurator.gui"]
+packages = ["ouroboros_controllers", "ouroboros_controllers.gui"]
 
 [tool.setuptools.package-data]
-akai_configurator = ["support/*.png"]
+ouroboros_controllers = ["support/*.png"]

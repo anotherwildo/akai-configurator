@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ouroboros Controllers
+Comment=Set up the Akai MIDImix and MPD218 and the Morningstar MC6 Pro
+Exec=@EXEC@
+Icon=ouroboros-controllers
+Terminal=false
+Categories=AudioVideo;Audio;Midi;
+Keywords=MIDI;Akai;MIDImix;MPD218;Morningstar;MC6 Pro;Ouroboros;Bitwig;SysEx;Akai Configurator;

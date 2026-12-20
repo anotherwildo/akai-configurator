@@ -216,7 +216,7 @@ def map_document(assign, mm, mpd, use_midimix=True, use_mpd218=True, name=None):
     doc = {
         "format": MAP_FORMAT, "version": MAP_VERSION,
         "name": name or " + ".join(h.replace("MIDI Mix", "MIDImix") for h in hints),
-        "made_by": f"Akai Configurator {__version__}",
+        "made_by": f"Ouroboros Controllers {__version__}",
         "controllers": hints,
         "bindings": bindings,
     }

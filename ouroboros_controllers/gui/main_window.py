@@ -1,4 +1,4 @@
-"""Main window: MIDImix tab, MPD218 tab, Bitwig tab. Remembers your work between runs."""
+"""Main window: MIDImix, MPD218, MC6 Pro, Ouroboros and Bitwig tabs. Remembers your work."""
 from __future__ import annotations
 
 import json
@@ -11,16 +11,19 @@ from PySide6.QtWidgets import (QMainWindow, QTabWidget, QWidget, QVBoxLayout, QH
                                QGroupBox, QFormLayout, QComboBox, QLineEdit, QPushButton, QLabel,
                                QFileDialog, QMessageBox, QPlainTextEdit, QCheckBox)
 
-from .. import bitwig, __version__
+from .. import bitwig, mc6pro, __version__
 from ..midimix import MidimixPreset, CMD_WRITE, CMD_DUMP
 from ..mpd218 import Mpd218Preset
 from ..support import add_support_actions
 from .midimix_editor import MidimixEditor
 from .mpd218_editor import Mpd218Editor
+from .mc6pro_editor import Mc6ProEditor
 from .ouroboros_tab import OuroborosTab
 
-CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "akai-configurator"
+CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "ouroboros-controllers"
 SESSION = CONFIG_DIR / "session.json"
+# Before 2.0 the app was "Akai Configurator"; its session is picked up once.
+OLD_SESSION = CONFIG_DIR.parent / "akai-configurator" / "session.json"
 
 
 class BitwigTab(QWidget):
@@ -29,10 +32,11 @@ class BitwigTab(QWidget):
         self.win = win
         root = QVBoxLayout(self)
         intro = QLabel(
-            "Creates Bitwig Studio controller scripts that match the mappings on the other two "
+            "Creates Bitwig Studio controller scripts that match the mappings on the device "
             "tabs. After exporting, open Bitwig → Settings → Controllers → <b>Add controller</b> "
-            "→ <b>Akai</b> and pick <i>MIDImix (Akai Configurator)</i> and/or "
-            "<i>MPD218 (Akai Configurator)</i>, then choose each device's MIDI in/out port.")
+            "→ <b>Akai</b> or <b>Morningstar</b> and pick <i>MIDImix (Ouroboros Controllers)</i>, "
+            "<i>MPD218 (Ouroboros Controllers)</i> or <i>MC6 Pro (Ouroboros Controllers)</i>, "
+            "then choose each device's MIDI in/out port.")
         intro.setWordWrap(True)
         root.addWidget(intro)
 
@@ -72,6 +76,18 @@ class BitwigTab(QWidget):
         self.inc_mpd.setChecked(True)
         f.addRow(self.inc_mpd)
         cols.addWidget(mp)
+
+        mc = QGroupBox("MC6 Pro in Bitwig")
+        f = QFormLayout(mc)
+        f.addRow(QLabel("Each switch's <b>Press</b> message does the action chosen under "
+                        "<i>In Bitwig</i> on the MC6 Pro tab. Switches that turn something on "
+                        "(play, record, arm, metronome…) light in their LED colour while it's "
+                        "on. <b>Bitwig layout</b> on that tab sets up a whole bank.",
+                        objectName="hint", wordWrap=True))
+        self.inc_mc6 = QCheckBox("Export MC6 Pro script")
+        self.inc_mc6.setChecked(True)
+        f.addRow(self.inc_mc6)
+        cols.addWidget(mc)
         root.addLayout(cols)
 
         row = QHBoxLayout()
@@ -138,23 +154,24 @@ class BitwigTab(QWidget):
                 Path(self.folder.text()).expanduser(),
                 self.win.midimix.preset if self.inc_midimix.isChecked() else None,
                 self.win.mpd218.preset if self.inc_mpd.isChecked() else None,
-                self.options())
+                self.options(),
+                self.win.mc6.bank if self.inc_mc6.isChecked() else None)
         except Exception as e:  # noqa: BLE001
             QMessageBox.critical(self, "Export failed", str(e))
             return
         text = "Written:\n" + "\n".join(f"  {p}" for p in files)
         if warnings:
             text += "\n\nCheck these:\n" + "\n".join(f"  ⚠ {w}" for w in warnings)
-        text += ("\n\nIn Bitwig: Settings → Controllers → Add controller → Akai. If Bitwig was "
-                 "open, it reloads scripts automatically.\nRemember to send the matching presets "
-                 "to the hardware from the MIDImix and MPD218 tabs.")
+        text += ("\n\nIn Bitwig: Settings → Controllers → Add controller → Akai or Morningstar. "
+                 "If Bitwig was open, it reloads scripts automatically.\nRemember to send the "
+                 "matching presets to the hardware from the MIDImix, MPD218 and MC6 Pro tabs.")
         self.log.setPlainText(text)
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f"Akai Configurator {__version__} — MIDImix & MPD218")
+        self.setWindowTitle(f"Ouroboros Controllers {__version__} — MIDImix, MPD218 & MC6 Pro")
         self.settings = {"midimix_write_cmd": CMD_WRITE}
         self._save_timer = QTimer(self, singleShot=True, interval=800)
         self._save_timer.timeout.connect(self.save_session)
@@ -162,15 +179,18 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.midimix = MidimixEditor()
         self.mpd218 = Mpd218Editor()
+        self.mc6 = Mc6ProEditor()
         self.bitwig = BitwigTab(self)
         self.ouroboros = OuroborosTab(self)
         self.tabs.addTab(self.midimix, "MIDImix")
         self.tabs.addTab(self.mpd218, "MPD218")
+        self.tabs.addTab(self.mc6, "MC6 Pro")
         self.tabs.addTab(self.ouroboros, "Ouroboros")
         self.tabs.addTab(self.bitwig, "Bitwig")
         self.setCentralWidget(self.tabs)
         self.midimix.changed.connect(self.schedule_save)
         self.mpd218.changed.connect(self.schedule_save)
+        self.mc6.changed.connect(self.schedule_save)
 
         menu = self.menuBar().addMenu("&Options")
         self.alt_cmd = QAction("MIDImix: send using the file's dump command (0x67) instead of 0x64",
@@ -180,7 +200,7 @@ class MainWindow(QMainWindow):
         menu.addAction(self.alt_cmd)
         about = self.menuBar().addMenu("&Help")
         about.addAction("About", self._about)
-        add_support_actions(about, self, "Akai Configurator")
+        add_support_actions(about, self, "Ouroboros Controllers")
 
         self.statusBar().showMessage("Your work is saved automatically and restored next time.")
         self.resize(1280, 820)
@@ -191,11 +211,13 @@ class MainWindow(QMainWindow):
         self.schedule_save()
 
     def _about(self):
-        QMessageBox.about(self, "Akai Configurator",
-                          "Edit, save and send presets for the Akai MIDImix and MPD218 on Linux, "
-                          "map them to the Ouroboros looper, and generate matching Bitwig Studio "
-                          "controller scripts.\n\n"
-                          ".mpd218 and .midimix files are compatible with Akai's own editors.\n"
+        QMessageBox.about(self, "Ouroboros Controllers",
+                          "Set up the Akai MIDImix and MPD218 and the Morningstar MC6 Pro on "
+                          "Linux: edit, save and send presets and banks, map them to the "
+                          "Ouroboros looper, and generate matching Bitwig Studio controller "
+                          "scripts.\n\n"
+                          ".mpd218 and .midimix files are compatible with Akai's own editors. "
+                          "MC6 Pro banks are written with Morningstar's published SysEx.\n"
                           f"Session file: {SESSION}")
 
     def schedule_save(self, *_):
@@ -204,19 +226,26 @@ class MainWindow(QMainWindow):
     def save_session(self):
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
         data = {"midimix": self.midimix.preset.to_dict(), "mpd218": self.mpd218.preset.to_dict(),
+                "mc6pro": self.mc6.bank.to_dict(),
                 "bitwig": self.bitwig.options(), "bitwig_folder": self.bitwig.folder.text(),
                 "settings": self.settings, "ouroboros": self.ouroboros.state()}
         SESSION.write_text(json.dumps(data, indent=1))
 
     def load_session(self):
-        if not SESSION.exists():
+        src = SESSION if SESSION.exists() else OLD_SESSION
+        if not src.exists():
             return
         try:
-            data = json.loads(SESSION.read_text())
+            data = json.loads(src.read_text())
             self.midimix.set_preset(MidimixPreset.from_dict(data["midimix"]))
             self.mpd218.set_preset(Mpd218Preset.from_dict(data["mpd218"]))
+            if "mc6pro" in data:
+                self.mc6.set_bank(mc6pro.Bank.from_dict(data["mc6pro"]))
             self.bitwig.set_options(data.get("bitwig", {}))
-            self.bitwig.folder.setText(data.get("bitwig_folder", str(bitwig.DEFAULT_DIR)))
+            folder = data.get("bitwig_folder", str(bitwig.DEFAULT_DIR))
+            if Path(folder).expanduser() == bitwig.OLD_DIR:
+                folder = str(bitwig.DEFAULT_DIR)
+            self.bitwig.folder.setText(folder)
             self.settings.update(data.get("settings", {}))
             if "ouroboros" in data:
                 self.ouroboros.set_state(data["ouroboros"])

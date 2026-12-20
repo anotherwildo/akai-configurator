@@ -9,9 +9,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from akai_configurator import bitwig  # noqa: E402
-from akai_configurator.midimix import MidimixPreset  # noqa: E402
-from akai_configurator.mpd218 import Mpd218Preset, FILE_SIZE  # noqa: E402
+from ouroboros_controllers import bitwig  # noqa: E402
+from ouroboros_controllers.midimix import MidimixPreset  # noqa: E402
+from ouroboros_controllers.mpd218 import Mpd218Preset, FILE_SIZE  # noqa: E402
 
 HERE = Path(__file__).parent
 SAMPLES = HERE / "samples"

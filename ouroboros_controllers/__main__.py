@@ -7,8 +7,8 @@ def main() -> int:
     from .gui.main_window import MainWindow
 
     app = QApplication(sys.argv)
-    app.setApplicationName("Akai Configurator")
-    app.setDesktopFileName("akai-configurator")
+    app.setApplicationName("Ouroboros Controllers")
+    app.setDesktopFileName("ouroboros-controllers")
     app.setStyleSheet(STYLE)
     win = MainWindow()
     win.show()
