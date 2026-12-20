@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ouroboros-controllers"
-version = "2.0.0"
+version = "2.1.0"
 description = "Set up the Akai MIDImix and MPD218 and the Morningstar MC6 Pro on Linux, for the Ouroboros looper and Bitwig"
 requires-python = ">=3.9"
 dependencies = ["PySide6>=6.4"]
@@ -17,4 +17,4 @@ akai-configurator = "ouroboros_controllers.__main__:main"   # the name before 2.
 packages = ["ouroboros_controllers", "ouroboros_controllers.gui"]
 
 [tool.setuptools.package-data]
-ouroboros_controllers = ["support/*.png"]
+ouroboros_controllers = ["support/*.png", "help/*.md"]

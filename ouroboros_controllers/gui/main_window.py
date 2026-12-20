@@ -15,6 +15,7 @@ from .. import bitwig, mc6pro, __version__
 from ..midimix import MidimixPreset, CMD_WRITE, CMD_DUMP
 from ..mpd218 import Mpd218Preset
 from ..support import add_support_actions
+from ..tutor import add_tutor_action
 from .midimix_editor import MidimixEditor
 from .mpd218_editor import Mpd218Editor
 from .mc6pro_editor import Mc6ProEditor
@@ -200,6 +201,7 @@ class MainWindow(QMainWindow):
         menu.addAction(self.alt_cmd)
         about = self.menuBar().addMenu("&Help")
         about.addAction("About", self._about)
+        add_tutor_action(about, self, "Ouroboros Controllers", "ouroboros_controllers", "ouroboros-controllers")
         add_support_actions(about, self, "Ouroboros Controllers")
 
         self.statusBar().showMessage("Your work is saved automatically and restored next time.")
