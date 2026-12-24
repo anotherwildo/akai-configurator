@@ -188,7 +188,7 @@ class OuroborosTab(QWidget):
         if not path:
             return
         doc["replace"] = self.replace.isChecked()
-        Path(path).write_text(json.dumps(doc, indent=2))
+        Path(path).write_text(json.dumps(doc, indent=2), encoding="utf-8")
         self.log.setPlainText(
             f"Saved {path}\n\nIn Ouroboros: MC6 Pro & MIDI → Import map… and pick this file. "
             "It also ticks the controllers under MIDI controllers if they're plugged in."

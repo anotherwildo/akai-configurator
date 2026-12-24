@@ -1,5 +1,7 @@
 """Talk to the controllers through ALSA's `amidi` tool (package: alsa-utils).
 
+On macOS and Windows the same functions go through RtMidi (midi_portable.py).
+
 Using amidi keeps the app free of compiled MIDI bindings. Note that a raw MIDI
 port can only be opened by one program at a time, so close Bitwig (or disable
 the controller in it) while sending or reading presets.
@@ -10,8 +12,12 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
+
+
+AMIDI = sys.platform.startswith("linux")
 
 
 class MidiError(RuntimeError):
@@ -24,7 +30,7 @@ class Port:
     name: str     # e.g. MIDI Mix MIDI 1
 
     def __str__(self) -> str:
-        return f"{self.name}  ({self.device})"
+        return f"{self.name}  ({self.device})" if self.device != self.name else self.name
 
 
 def amidi_path() -> str:
@@ -38,6 +44,9 @@ def amidi_path() -> str:
 
 
 def list_ports() -> list[Port]:
+    if not AMIDI:
+        from . import midi_portable
+        return [Port(n, n) for n in midi_portable.list_names()]
     out = subprocess.run([amidi_path(), "-l"], capture_output=True, text=True, timeout=5).stdout
     ports = []
     for line in out.splitlines():
@@ -60,6 +69,10 @@ def find_port(keywords: list[str]) -> Port | None:
 
 
 def send(port: str, data: bytes) -> None:
+    if not AMIDI:
+        from . import midi_portable
+        midi_portable.send(port, data)
+        return
     with tempfile.NamedTemporaryFile(suffix=".syx", delete=False) as f:
         f.write(data)
         path = f.name
@@ -74,6 +87,20 @@ def send(port: str, data: bytes) -> None:
 
 def request(port: str, message: bytes, wait: float = 2.0) -> bytes:
     """Send `message` and return whatever SysEx comes back within `wait` seconds."""
+    data = (_amidi_request if AMIDI else _rtmidi_request)(port, message, wait)
+    if not data:
+        raise MidiError("The controller did not answer. Check that it is plugged in, that the "
+                        "right port is selected and that no other program (e.g. Bitwig) "
+                        "has the port open.")
+    return data
+
+
+def _rtmidi_request(port: str, message: bytes, wait: float) -> bytes:
+    from . import midi_portable
+    return midi_portable.request(port, [message], wait)
+
+
+def _amidi_request(port: str, message: bytes, wait: float) -> bytes:
     fd, path = tempfile.mkstemp(suffix=".syx")
     os.close(fd)
     hexstr = " ".join(f"{b:02X}" for b in message)
@@ -90,10 +117,6 @@ def request(port: str, message: bytes, wait: float = 2.0) -> bytes:
             data = f.read()
     finally:
         os.unlink(path)
-    if not data:
-        raise MidiError("The controller did not answer. Check that it is plugged in, that the "
-                        "right port is selected and that no other program (e.g. Bitwig) "
-                        "has the port open.")
     return data
 
 
@@ -123,6 +146,10 @@ def send_many(port: str, messages: list[bytes], gap_ms: int = 10,
               progress=None) -> None:
     """Send SysEx messages with a short gap between them, so the controller keeps up."""
     if not messages:
+        return
+    if not AMIDI:
+        from . import midi_portable
+        midi_portable.send(port, b"".join(messages), gap_ms, progress)
         return
     flag = _interval_flag()
     if flag:
@@ -156,6 +183,19 @@ def send_with_gap(port: str, data: bytes, flag: str, gap_ms: int) -> None:
 def request_many(port: str, messages: list[bytes], gap_ms: int = 10, idle: int = 1) -> bytes:
     """Send several requests in one go and return every SysEx that comes back
     until the controller has been quiet for `idle` seconds."""
+    if AMIDI:
+        data = _amidi_request_many(port, messages, gap_ms, idle)
+    else:
+        from . import midi_portable
+        data = midi_portable.request(port, messages, idle, gap_ms)
+    if not data:
+        raise MidiError("The MC6 Pro did not answer. Check that it is plugged into this "
+                        "computer (not a hub), that the right port is selected, and that no "
+                        "other program (the Morningstar editor, Ouroboros, Bitwig) has it open.")
+    return data
+
+
+def _amidi_request_many(port: str, messages: list[bytes], gap_ms: int, idle: int) -> bytes:
     fd, out = tempfile.mkstemp(suffix=".syx")
     os.close(fd)
     with tempfile.NamedTemporaryFile(suffix=".syx", delete=False) as f:
@@ -178,8 +218,4 @@ def request_many(port: str, messages: list[bytes], gap_ms: int = 10, idle: int =
     finally:
         os.unlink(out)
         os.unlink(src)
-    if not data:
-        raise MidiError("The MC6 Pro did not answer. Check that it is plugged into this "
-                        "computer (not a hub), that the right port is selected, and that no "
-                        "other program (the Morningstar editor, Ouroboros, Bitwig) has it open.")
     return data

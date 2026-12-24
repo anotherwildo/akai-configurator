@@ -13,15 +13,16 @@ A binding serialises exactly as Ouroboros's serde types do:
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
 from .midimix import MidimixPreset, LED_MUTE_ROW, LED_REC_ROW
 from .mpd218 import Mpd218Preset
+from .paths import config_home
 
 N_TRACKS = 6
 MAP_FORMAT = "ouroboros-midi-map"
@@ -254,14 +255,19 @@ def fix_clashes(assign: dict[str, str], mm: MidimixPreset, mpd: Mpd218Preset) ->
 # ------------------------------------------------------------------ install
 
 def config_file() -> Path:
-    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
-    return Path(base) / "ouroboros" / "app.json"
+    return config_home() / "ouroboros" / "app.json"
 
 
 def ouroboros_running() -> bool:
+    if sys.platform == "win32":
+        r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq ouroboros.exe", "/NH"],
+                           capture_output=True, text=True, errors="replace",
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+        return "ouroboros.exe" in r.stdout.lower()
     if not shutil.which("pgrep"):
         return False
-    r = subprocess.run(["pgrep", "-x", "ouroboros"], capture_output=True)
+    # the Mac app's program is "Ouroboros", with a capital
+    r = subprocess.run(["pgrep", "-ix", "ouroboros"], capture_output=True)
     return r.returncode == 0
 
 
@@ -284,7 +290,7 @@ def install(doc: dict, replace: bool = False, path: Path | None = None) -> Path:
     state = {}
     if path.exists():
         try:
-            state = json.loads(path.read_text())
+            state = json.loads(path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as e:
             raise RuntimeError(f"Couldn't read {path}: {e}") from e
         backup = path.with_suffix(".json.bak")
@@ -298,7 +304,7 @@ def install(doc: dict, replace: bool = False, path: Path | None = None) -> Path:
     midi["lights"] = True
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(state, indent=2))
+    tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
     tmp.replace(path)
     return path
 
