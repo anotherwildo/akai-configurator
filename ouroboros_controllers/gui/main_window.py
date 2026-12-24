@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 from PySide6.QtCore import QTimer
@@ -14,6 +13,7 @@ from PySide6.QtWidgets import (QMainWindow, QTabWidget, QWidget, QVBoxLayout, QH
 from .. import bitwig, mc6pro, __version__
 from ..midimix import MidimixPreset, CMD_WRITE, CMD_DUMP
 from ..mpd218 import Mpd218Preset
+from ..paths import config_home
 from ..support import add_support_actions
 from ..tutor import add_tutor_action
 from .midimix_editor import MidimixEditor
@@ -21,7 +21,7 @@ from .mpd218_editor import Mpd218Editor
 from .mc6pro_editor import Mc6ProEditor
 from .ouroboros_tab import OuroborosTab
 
-CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "ouroboros-controllers"
+CONFIG_DIR = config_home() / "ouroboros-controllers"
 SESSION = CONFIG_DIR / "session.json"
 # Before 2.0 the app was "Akai Configurator"; its session is picked up once.
 OLD_SESSION = CONFIG_DIR.parent / "akai-configurator" / "session.json"
@@ -214,8 +214,8 @@ class MainWindow(QMainWindow):
 
     def _about(self):
         QMessageBox.about(self, "Ouroboros Controllers",
-                          "Set up the Akai MIDImix and MPD218 and the Morningstar MC6 Pro on "
-                          "Linux: edit, save and send presets and banks, map them to the "
+                          "Set up the Akai MIDImix and MPD218 and the Morningstar MC6 Pro: "
+                          "edit, save and send presets and banks, map them to the "
                           "Ouroboros looper, and generate matching Bitwig Studio controller "
                           "scripts.\n\n"
                           ".mpd218 and .midimix files are compatible with Akai's own editors. "
@@ -231,14 +231,14 @@ class MainWindow(QMainWindow):
                 "mc6pro": self.mc6.bank.to_dict(),
                 "bitwig": self.bitwig.options(), "bitwig_folder": self.bitwig.folder.text(),
                 "settings": self.settings, "ouroboros": self.ouroboros.state()}
-        SESSION.write_text(json.dumps(data, indent=1))
+        SESSION.write_text(json.dumps(data, indent=1), encoding="utf-8")
 
     def load_session(self):
         src = SESSION if SESSION.exists() else OLD_SESSION
         if not src.exists():
             return
         try:
-            data = json.loads(src.read_text())
+            data = json.loads(src.read_text(encoding="utf-8"))
             self.midimix.set_preset(MidimixPreset.from_dict(data["midimix"]))
             self.mpd218.set_preset(Mpd218Preset.from_dict(data["mpd218"]))
             if "mc6pro" in data:

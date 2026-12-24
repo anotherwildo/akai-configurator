@@ -141,7 +141,7 @@ class PortBar(QWidget):
         try:
             ports = midi_io.list_ports()
         except Exception as e:  # noqa: BLE001
-            self.combo.addItem("amidi not available", None)
+            self.combo.addItem("amidi not available" if midi_io.AMIDI else "MIDI not available", None)
             self.combo.setToolTip(str(e))
             return
         if not ports:
@@ -160,8 +160,9 @@ class PortBar(QWidget):
         if not dev:
             QMessageBox.warning(parent, "No MIDI port",
                                 "No controller port is selected. Plug the controller in, click "
-                                "Refresh and choose it from the list.\n\n"
-                                "If the list says 'amidi not available', install alsa-utils.")
+                                "Refresh and choose it from the list."
+                                + ("\n\nIf the list says 'amidi not available', install alsa-utils."
+                                   if midi_io.AMIDI else ""))
         return dev
 
     def busy(self, on: bool):

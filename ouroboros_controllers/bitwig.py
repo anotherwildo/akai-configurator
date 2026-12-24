@@ -11,11 +11,12 @@ from pathlib import Path
 
 from .midimix import MidimixPreset, LED_MUTE_ROW, LED_REC_ROW, BANK_LEFT_NOTE, BANK_RIGHT_NOTE
 from .mpd218 import Mpd218Preset
+from .paths import bitwig_scripts
 from . import mc6pro as mc
 
-DEFAULT_DIR = Path.home() / "Bitwig Studio" / "Controller Scripts" / "Ouroboros Controllers"
+DEFAULT_DIR = bitwig_scripts() / "Ouroboros Controllers"
 # Before 2.0 the app was "Akai Configurator" and exported here, with these names.
-OLD_DIR = Path.home() / "Bitwig Studio" / "Controller Scripts" / "Akai Configurator"
+OLD_DIR = bitwig_scripts() / "Akai Configurator"
 OLD_FILES = ["MIDImix_AkaiConfigurator.control.js", "MPD218_AkaiConfigurator.control.js"]
 # Keep the controller IDs Bitwig already knows, so existing setups carry on.
 _LEGACY_UID = {"MIDImix (Ouroboros Controllers)": "MIDImix (Akai Configurator)",
@@ -428,13 +429,13 @@ def export(folder: Path, midimix: MidimixPreset | None, mpd218: Mpd218Preset | N
     if midimix is not None:
         js, w = midimix_script(midimix, options.get("midimix"))
         p = folder / "MIDImix_OuroborosControllers.control.js"
-        p.write_text(js)
+        p.write_text(js, encoding="utf-8")
         written.append(p)
         warnings += [f"MIDImix: {x}" for x in w]
     if mpd218 is not None:
         js, w = mpd218_script(mpd218, options.get("mpd218"))
         p = folder / "MPD218_OuroborosControllers.control.js"
-        p.write_text(js)
+        p.write_text(js, encoding="utf-8")
         written.append(p)
         warnings += [f"MPD218: {x}" for x in w]
     if mc6 is not None and not any(s.bitwig for s in mc6.switches):
@@ -443,7 +444,7 @@ def export(folder: Path, midimix: MidimixPreset | None, mpd218: Mpd218Preset | N
     elif mc6 is not None:
         js, w = mc6pro_script(mc6)
         p = folder / "MC6Pro_OuroborosControllers.control.js"
-        p.write_text(js)
+        p.write_text(js, encoding="utf-8")
         written.append(p)
         warnings += [f"MC6 Pro: {x}" for x in w]
     return written, warnings

@@ -1,8 +1,8 @@
-# Ouroboros Controllers (Linux)
+# Ouroboros Controllers
 
 A desktop app for setting up the **Akai MIDImix**, the **Akai MPD218** and the **Morningstar
-MC6 Pro** on Linux, for the [Ouroboros](https://github.com/anotherwildo/ouroboros) looper and
-Bitwig Studio. It replaces Akai's editors, which only run on Windows and Mac, and lets you
+MC6 Pro** on Linux, macOS and Windows, for the [Ouroboros](https://github.com/anotherwildo/ouroboros) looper and
+Bitwig Studio. It does the job of Akai's editors, which have no Linux version, and lets you
 program the MC6 Pro without Morningstar's browser editor.
 
 *Formerly **Akai Configurator**. Version 2.0 picks up your saved work from the old app, the
@@ -21,7 +21,22 @@ with Ouroboros: installing Ouroboros installs this app too.*
 * **Export Bitwig Studio controller scripts** that match your mappings.
 * Your work is saved automatically and comes back the next time you open the app.
 
-## Install
+## Install on macOS or Windows
+
+Download it from the [latest release](https://github.com/anotherwildo/akai-configurator/releases)
+that has a Mac or Windows file:
+
+- **Mac:** `Ouroboros-Controllers-…-macOS-Apple-Silicon.dmg` (M1 or later) or
+  `Ouroboros-Controllers-…-macOS-Intel.dmg`. Open it and drag Ouroboros Controllers to Applications.
+- **Windows 10 or 11:** run `Ouroboros-Controllers-…-Windows-Setup.exe`.
+
+Until the downloads are signed, your system warns you the first time:
+
+- **Mac:** open Ouroboros Controllers once, then go to **System Settings > Privacy & Security**
+  and click **Open Anyway**.
+- **Windows:** click **More info**, then **Run anyway**.
+
+## Install on Linux from the download
 
 ```bash
 sudo apt install alsa-utils python3-venv     # Fedora: sudo dnf install alsa-utils
@@ -145,7 +160,8 @@ unmapped, and the export tells you so.
 ```
 ouroboros_controllers/mpd218.py   MPD218 preset model + SysEx encode/decode
 ouroboros_controllers/midimix.py  MIDImix preset model + SysEx encode/decode
-ouroboros_controllers/midi_io.py  Send/receive via ALSA amidi
+ouroboros_controllers/midi_io.py  Send/receive via ALSA amidi (Linux)
+ouroboros_controllers/midi_portable.py  The same via RtMidi (macOS and Windows)
 ouroboros_controllers/bitwig.py   Bitwig .control.js generator
 ouroboros_controllers/ouroboros.py Ouroboros looper MIDI map export
 ouroboros_controllers/mc6pro.py   MC6 Pro banks, colours and SysEx
@@ -200,6 +216,8 @@ doesn't shadow the packaged one.
 1. Bump `version` in `pyproject.toml` and add an entry to `%changelog` in
    `packaging/ouroboros-controllers.spec`.
 2. Commit, then tag and push: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+3. Publish a release for the tag on GitHub. The **macOS and Windows** workflow builds the
+   Mac disk images and the Windows installer and attaches them.
 
 The **Copr release** workflow checks the tag matches `pyproject.toml` and starts a build in
 the `anotherwildo/apps` Copr project. The **RPM build** workflow test-builds and installs

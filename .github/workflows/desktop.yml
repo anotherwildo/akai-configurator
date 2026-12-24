@@ -1,0 +1,179 @@
+# Ouroboros Controllers for macOS and Windows: a disk image for Apple Silicon Macs, one for
+# Intel Macs, and a Windows installer.
+#
+# Runs by hand (Actions tab, Run workflow), and for v* releases, which get the
+# downloads attached. The Mac ones are signed and notarized once these secrets
+# exist (see packaging/macos/sign.sh): APPLE_CERT_P12, APPLE_CERT_PASSWORD,
+# APPLE_SIGN_IDENTITY, APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD.
+name: macOS and Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+  # a release published after its tag was pushed still gets its downloads
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, arch: Apple-Silicon }
+          - { runner: macos-15-intel, arch: Intel }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python packages
+        run: python -m pip install . pyinstaller pytest
+      - name: Tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q tests
+      - name: Presets over real MIDI, with simulated controllers
+        env:
+          PYTHONPATH: .
+        run: python packaging/macos/midi-check.py
+      - name: Build the app
+        run: |
+          python packaging/desktop/make-icon.py build/ouroboros-controllers.iconset
+          iconutil -c icns build/ouroboros-controllers.iconset -o build/ouroboros-controllers.icns
+          python -m PyInstaller --noconfirm --clean --workpath build/pyinstaller packaging/desktop/ouroboros-controllers.spec
+      - name: Sign and make the disk image
+        env:
+          ARCH: ${{ matrix.arch }}
+          APPLE_CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -e
+          ver=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml | head -1)
+          mkdir -p dist/image
+          ditto "dist/Ouroboros Controllers.app" "dist/image/Ouroboros Controllers.app"
+          packaging/macos/sign.sh "dist/image/Ouroboros Controllers.app"
+          codesign --verify --deep --strict "dist/image/Ouroboros Controllers.app"
+          ln -s /Applications dist/image/Applications
+          cp LICENSE dist/image/LICENSE.txt
+          if [ -n "$APPLE_CERT_P12" ]; then first="Open the app. It's signed and notarized, so macOS only asks you to confirm."
+          else first="Open the app once, then go to System Settings > Privacy \\& Security and click Open Anyway (it isn't notarized yet)."; fi
+          sed "s/@FIRST_OPEN@/$first/" packaging/macos/README-macOS.txt > "dist/image/Read me.txt"
+          dmg="dist/Ouroboros-Controllers-$ver-macOS-$ARCH.dmg"
+          hdiutil create -volname "Ouroboros Controllers $ver" -srcfolder dist/image -ov -format UDZO "$dmg"
+          if [ -n "$APPLE_CERT_P12" ]; then packaging/macos/sign.sh "$dmg"; fi
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
+      - name: The app in the disk image works
+        run: |
+          hdiutil attach "$DMG" -mountpoint "$RUNNER_TEMP/image" -nobrowse
+          ls -la "$RUNNER_TEMP/image"
+          "$RUNNER_TEMP/image/Ouroboros Controllers.app/Contents/MacOS/Ouroboros Controllers" --selftest
+          hdiutil detach "$RUNNER_TEMP/image" -force || true    # it can still be busy; that is fine
+          # it opens, stays open, and quits when macOS asks it to
+          "dist/image/Ouroboros Controllers.app/Contents/MacOS/Ouroboros Controllers" > gui.log 2>&1 &
+          pid=$!
+          sleep 10
+          kill -0 $pid 2>/dev/null || { cat gui.log; echo "::error::it closed by itself"; exit 1; }
+          osascript -e 'with timeout of 20 seconds' -e 'tell application id "net.williammaitland.ouroboros-controllers" to quit' -e 'end timeout' \
+            || { echo "::notice::This runner doesn't let scripts quit apps, so quitting wasn't checked"; kill $pid; exit 0; }
+          sleep 6
+          if kill -0 $pid 2>/dev/null; then kill $pid; echo "::error::it didn't quit"; exit 1; fi
+          echo "opened and quit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ouroboros-Controllers-macOS-${{ matrix.arch }}
+          path: ${{ env.DMG }}
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python packages
+        run: python -m pip install . pyinstaller pytest pillow
+      - name: Tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest -q tests
+      - name: Build the app
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          python packaging/desktop/make-icon.py build/ouroboros-controllers.ico
+          python -m PyInstaller --noconfirm --clean --workpath build/pyinstaller packaging/desktop/ouroboros-controllers.spec
+      - name: Make the installer
+        run: |
+          $ver = (Select-String -Path pyproject.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DVersion=$ver" packaging\desktop\ouroboros-controllers.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "SETUP=dist/Ouroboros-Controllers-$ver-Windows-Setup.exe" >> $env:GITHUB_ENV
+      - name: Install it, check it, uninstall it
+        run: |
+          function Run($file, $arguments) {
+            $p = Start-Process $file -ArgumentList $arguments -PassThru
+            if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "$file $arguments hung" }
+            if ($p.ExitCode) { throw "$file $arguments failed: $($p.ExitCode)" }
+          }
+          Run $env:SETUP "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"
+          $app = "$env:ProgramFiles\Ouroboros Controllers\Ouroboros Controllers.exe"
+          if (-not (Test-Path $app)) { throw "missing $app" }
+          try { Run $app "--selftest selftest.txt" } finally { Get-Content selftest.txt }
+          # it opens and stays open
+          $p = Start-Process $app -PassThru
+          $start = Get-Date
+          do {
+            Start-Sleep 1; $p.Refresh()
+            if ($p.HasExited) { throw "it closed by itself" }
+          } until ($p.MainWindowTitle -like "Ouroboros Controllers*" -or ((Get-Date) - $start).TotalSeconds -gt 60)
+          "window: '$($p.MainWindowTitle)' after $([int]((Get-Date) - $start).TotalSeconds) s"
+          if ($p.MainWindowTitle -notlike "Ouroboros Controllers*") { throw "no window" }
+          Start-Sleep 5; $p.Refresh()
+          if ($p.HasExited -or -not $p.Responding) { throw "it didn't stay open" }
+          $p.Kill(); $p.WaitForExit()
+          Start-Process "$env:ProgramFiles\Ouroboros Controllers\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          Start-Sleep 5
+          if (Test-Path $app) { throw "the app is still there" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ouroboros-Controllers-Windows
+          path: ${{ env.SETUP }}
+
+  release:
+    needs: [mac, windows]
+    # attach what was built, even if GitHub had no Mac free for one of them
+    # (Re-run failed jobs adds the missing one later)
+    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Ouroboros-Controllers-*
+          merge-multiple: true
+          path: out
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # the tag can be pushed before its release is published; then the
+          # release's own "published" run attaches the downloads
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::notice::No published release for $GITHUB_REF_NAME yet. The downloads will be attached when it's published."
+            exit 0
+          fi
+          gh release upload "$GITHUB_REF_NAME" out/* --clobber
