@@ -136,9 +136,15 @@ jobs:
           try { Run $app "--selftest selftest.txt" } finally { Get-Content selftest.txt }
           # it opens and stays open
           $p = Start-Process $app -PassThru
-          Start-Sleep 10
-          if ($p.HasExited) { throw "it closed by itself" }
-          if ($p.MainWindowTitle -notlike "Ouroboros Controllers*") { throw "unexpected window: $($p.MainWindowTitle)" }
+          $start = Get-Date
+          do {
+            Start-Sleep 1; $p.Refresh()
+            if ($p.HasExited) { throw "it closed by itself" }
+          } until ($p.MainWindowTitle -like "Ouroboros Controllers*" -or ((Get-Date) - $start).TotalSeconds -gt 60)
+          "window: '$($p.MainWindowTitle)' after $([int]((Get-Date) - $start).TotalSeconds) s"
+          if ($p.MainWindowTitle -notlike "Ouroboros Controllers*") { throw "no window" }
+          Start-Sleep 5; $p.Refresh()
+          if ($p.HasExited -or -not $p.Responding) { throw "it didn't stay open" }
           $p.Kill(); $p.WaitForExit()
           Start-Process "$env:ProgramFiles\Ouroboros Controllers\unins000.exe" -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
           Start-Sleep 5
