@@ -1,6 +1,6 @@
 # Built on Fedora Copr. The version comes from pyproject.toml (see .copr/Makefile);
 # the fallback below is only used for a manual rpmbuild.
-%global fallback_version 2.1.0
+%global fallback_version 2.2.0
 
 Name:           ouroboros-controllers
 Version:        %{?pkg_version}%{!?pkg_version:%{fallback_version}}
@@ -60,6 +60,9 @@ export QT_QPA_PLATFORM=offscreen
 %{_datadir}/icons/hicolor/scalable/apps/ouroboros-controllers.svg
 
 %changelog
+* Sun Dec 27 2026 anotherwildo - 2.2.0-1
+- Ouroboros Controllers for macOS and Windows
+
 * Sun Dec 20 2026 anotherwildo - 2.1.0-1
 - Help › Ask the Tutor: learn Ouroboros Controllers with a local AI tutor through Ollama, answering
   from this app's manual (optional: it appears only while Ollama is running)
